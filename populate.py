@@ -7,50 +7,24 @@ from weaviate.util import generate_uuid5
 from weaviate.classes.config import Property, DataType, Configure
 from tqdm import tqdm
 from helpers import CollectionName, connect_to_weaviate
+import datasets
 
 
-def get_data_objects_from_parquet() -> Iterator[Dict[str, Union[datetime, str, int]]]:
-    """
-    TODO: Implement this function to load movie data from parquet files
-
-    This function should:
-    1. Find all parquet files in the data directory (look for files starting with 'movies_popular_w_vectors_')
-    2. Load each parquet file using pandas
-    3. Process each row and yield a dictionary with the movie data
-
-    Hints:
-    - Use glob.glob() to find files
-    - Use pd.read_parquet() to load files
-    - Process each row and handle missing values
-    """
-
-    # Find all parquet files in the data directory
-    parquet_files = glob.glob("data/movies_popular_w_vectors_*.parquet")
-
-    # Sort the files to ensure consistent ordering
-    parquet_files.sort()
-
-    # Loop through each parquet file
-    for parquet_file in parquet_files:
-        print(f"Loading data from {parquet_file}...")
-        df = pd.read_parquet(parquet_file)
-
-        # Process each row in the dataframe
-        for _, row in df.iterrows():
-            # Process fields using helper functions - only extract what's needed for the simplified Movie model
-            properties = row["properties"]
-            processed_properties = {
-                "movie_id": properties["movie_id"],
-                "title": properties["title"],
-                "overview": properties["overview"],
-                "genres": None if properties["genres"] is None else list(properties["genres"]),
-                "year": properties["year"],
-                "popularity": properties["popularity"]
-            }
-            yield {
-                "properties": processed_properties,
-                "vectors": row["vectors"]
-            }
+def parse_data_object(data_row) -> Dict:
+    # Process fields using helper functions - only extract what's needed for the simplified Movie model
+    properties = data_row["properties"]
+    processed_properties = {
+        "movie_id": properties["movie_id"],
+        "title": properties["title"],
+        "overview": properties["overview"],
+        "genres": None if properties["genres"] is None else list(properties["genres"]),
+        "year": properties["year"],
+        "popularity": properties["popularity"]
+    }
+    return {
+        "properties": processed_properties,
+        "vectors": data_row["vectors"]
+    }
 
 
 def create_movies_collection(client: WeaviateClient):
@@ -77,9 +51,9 @@ def create_movies_collection(client: WeaviateClient):
     - Use the Snowflake/snowflake-arctic-embed-l-v2.0 model
     """
 
-    # STUDENT TODO - implement the above
-    # `if not ...`
-    # Write your code here according to the instructions
+    if not client.collections.exists(CollectionName.MOVIES):
+        # STUDENT TODO - implement the above
+        # Write your code here according to the instructions
     else:
         raise RuntimeError(
             "Collection 'Movies' already exists! "
@@ -108,12 +82,16 @@ def ingest_movies_data(client: WeaviateClient, max_objects=20000):
     # STUDENT TODO - Get the Movies collection
     # Write your code here according to the instructions
 
+    dataset = datasets.load_dataset("weaviate/academy-wa180")["train"]
+    print(f"Loading data from Hugging Face Hub...")
+
     # STUDENT TODO - Batch import with context manager, with fixed size & size 100
     # `with ... as batch`
     # Write your code here according to the instructions
 
-        # Process each movie object
-        for obj in tqdm(get_data_objects_from_parquet()):
+        # Process each row in the dataset
+        for data_row in tqdm(dataset):
+            obj = parse_data_object(data_row)
             # STUDENT TODO - Add object to batch, and pass data from `obj`:
             # - Properties `obj["properties"]`
             # - UUID `uuid`
