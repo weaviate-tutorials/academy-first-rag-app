@@ -16,17 +16,29 @@ class CollectionName(str, Enum):
 
 
 def connect_to_weaviate() -> WeaviateClient:
+    
+    load_dotenv = os.getenv("LOAD_DOTENV", "false").lower() == "true"
+    if load_dotenv:
+        from dotenv import load_dotenv
+
+        load_dotenv()
+
+        
     anthropic_key = os.getenv("ANTHROPIC_API_KEY")
     if anthropic_key is None:
         raise ValueError("You need a valid Anthropic api key for this application.")
+    
+    wcd_student_url = os.getenv("WCD_STUDENT_URL")
+    wcd_student_key = os.getenv("WCD_STUDENT_KEY")
 
-    client = weaviate.connect_to_weaviate_cloud(
-        cluster_url=os.getenv("WCD_STUDENT_URL"),
-        auth_credentials=os.getenv("WCD_STUDENT_KEY"),
-        headers={
-            "X-Anthropic-Api-Key": anthropic_key
-        }
-    )
+    if wcd_student_url is not None and wcd_student_key is not None:
+        client = weaviate.connect_to_weaviate_cloud(
+            cluster_url=wcd_student_url,
+            auth_credentials=wcd_student_key,
+            headers={
+                "X-Anthropic-Api-Key": anthropic_key
+            }
+        )
     return client
 
 
