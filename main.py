@@ -80,10 +80,24 @@ def get_dataset_info():
     try:
         with connect_to_weaviate() as client:
             # Student TODO:
+            movies = client.collections.get(CollectionName.MOVIES)
+            movies_count = len(movies)
+
+            sample_movies_response = movies.query.fetch_objects(limit=5).objects
+            movies_count = movies.aggregate.over_all(total_count=True).total_count
+            
+            if movies_count is None:
+                movies_count = 0
+
+           
+
             # - Get total count
             # - Fetch some movies
             # Write your code here according to the instructions
-            sample_movies = [o.properties for o in sample_movies_response]
+            if sample_movies_response is not None:
+                sample_movies = [Movie.model_validate(o.properties) for o in sample_movies_response]
+            else:
+                sample_movies = []
 
         return InfoResponse(movies_count=movies_count, sample_movies=sample_movies)
 
@@ -114,20 +128,37 @@ def search_movies(
 
         filters = None
         if year_min and year_max:
-            # Student TODO:
+            filters=(
+                Filter.by_property ("year").greater_or_equal(year_min)  and Filter.by_property("year").less_or_equal(year_max)
+            )
+
             # Build a filter (`filters`) where `year` is greater than or equal to `year_min`, and less than or equal to `year_max`
             # Write your code here according to the instructions
         elif year_min:
             # Student TODO: Build a filter (`filters`) where `year` is greater than or equal to `year_min`
+            filters=(
+                Filter.by_property ("year").greater_or_equal(year_min)
             # Write your code here according to the instructions
         elif year_max:
             # Student TODO: Build a filter (`filters`) where `year` is less than or equal to `year_max`
+            filters=(
+                Filter.by_property("year").less_or_equal(year_max)
+            )
             # Write your code here according to the instructions
 
         with connect_to_weaviate() as client:
             # Student TODO: Perform a hybrid search, with:
             # Query: q, offset: offset, limit: PAGE_SIZE, filters= filters, target "default" vector
             # Write your code here according to the instructions
+            movies = client.collections.use(CollectionName.MOVIES)
+            response = movies.query.get_hybrid(
+                query=q,
+                offset=offset,
+                limit=PAGE_SIZE,
+                filters=filters,
+                vector_name="default"
+            )
+
 
         return SearchResponse(
             movies=[o.properties for o in response.objects],
@@ -151,6 +182,18 @@ def get_movie_details(movie_id: str):
             # - Fetch movie by ID from Weaviate (the `movie_id` property should be `int(movie_id)` exactly)
             # - Use the retuend object's UUID to find PAGE_SIZE number of similar movies
             # Write your code here according to the instructions
+             movies = client.collections.use(CollectionName.MOVIES)
+            movie = movies.query.fetch_objects(
+                filters=Filter.by_property("movie_id").equal(int(movie_id)), limit=1
+            ).objects[0]
+
+            response = movies.query.near_object(
+                near_object=movie.uuid, target_vector="default", limit=PAGE_SIZE
+            )
+            similar_movies = [
+                o.properties for o in response.objects[1:]  # Exclude itself
+            ]
+
             similar_movies = [
                 o.properties for o in response.objects[1:]  # Exclude itself
             ]
